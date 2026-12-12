@@ -130,6 +130,8 @@ def main():
             "dis": num(d.get("discharge")),
             "load": num(d.get("load")),
         }
+        present = [k for k in ("soc", "chg", "dis", "load") if row[k] is not None]
+        print("Fields with values: " + (", ".join(present) or "none"))  # names only, never values
         if not history or row["rt"] is None or history[-1].get("rt") != row["rt"]:
             history.append(row)
             print("Added a new reading.")
