@@ -81,14 +81,6 @@ def num(value):
         return None
 
 
-def report_ts(value, fallback):
-    """report_time as unix seconds when it is numeric, else the collection time."""
-    v = num(value)
-    if v is None or v <= 0:
-        return fallback
-    return int(v / 1000) if v > 1e12 else int(v)
-
-
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -125,7 +117,8 @@ def main():
     if devices:
         d = devices[0]
         row = {
-            "t": report_ts(d.get("report_time"), now),
+            # report_time is not refreshed by the cloud even when the values are, so time by collection
+            "t": now,
             "rt": d.get("report_time"),
             "soc": num(d.get("soc")),
             "chg": num(d.get("charge")),
@@ -137,11 +130,8 @@ def main():
         }
         present = [k for k in ("soc", "chg", "dis", "load", "pv", "grid", "on") if row[k] is not None]
         print("Fields with values: " + (", ".join(present) or "none"))  # names only, never values
-        if not history or row["rt"] is None or history[-1].get("rt") != row["rt"]:
-            history.append(row)
-            print("Added a new reading.")
-        else:
-            print("Cloud has no newer reading yet.")
+        history.append(row)
+        print("Added a new reading.")
     history = [r for r in history if r["t"] >= now - KEEP_SEC]
 
     payload.update({"v": 1, "checked": now, "devices": devices, "history": history})
