@@ -131,8 +131,11 @@ def main():
             "chg": num(d.get("charge")),
             "dis": num(d.get("discharge")),
             "load": num(d.get("load")),
+            "pv": num(d.get("pv")),
+            "grid": num(d.get("grid")),
+            "on": num(d.get("status")),
         }
-        present = [k for k in ("soc", "chg", "dis", "load") if row[k] is not None]
+        present = [k for k in ("soc", "chg", "dis", "load", "pv", "grid", "on") if row[k] is not None]
         print("Fields with values: " + (", ".join(present) or "none"))  # names only, never values
         if not history or row["rt"] is None or history[-1].get("rt") != row["rt"]:
             history.append(row)
