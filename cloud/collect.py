@@ -118,6 +118,8 @@ def main():
     now = int(time.time())
     devices = fetch_devices(env["MARSTEK_EMAIL"].strip(), env["MARSTEK_PASSWORD"])
     print(f"Batteries in the account: {len(devices)}")
+    for d in devices:  # field names and value types only, never values (the log is public)
+        print("Device fields: " + ", ".join(f"{k}:{type(v).__name__}" for k, v in sorted(d.items())))
 
     history = payload.get("history", [])
     if devices:
