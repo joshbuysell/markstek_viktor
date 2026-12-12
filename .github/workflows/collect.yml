@@ -1,0 +1,57 @@
+name: Collect battery data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub may run it late; the Marstek cloud updates every ~10-15 min anyway
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get previous data
+        run: |
+          git fetch --depth=1 origin data:data 2>/dev/null && git show data:data.enc.json > prev.enc.json || echo "No data yet"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet "cryptography>=42"
+
+      - name: Fetch from Marstek cloud and encrypt
+        env:
+          MARSTEK_EMAIL: ${{ secrets.MARSTEK_EMAIL }}
+          MARSTEK_PASSWORD: ${{ secrets.MARSTEK_PASSWORD }}
+          DASH_LOGIN: ${{ secrets.DASH_LOGIN }}
+          DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+        run: python cloud/collect.py prev.enc.json out/data.enc.json
+
+      - name: Publish to the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.enc.json
+          git commit -qm "data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      - name: Keep the schedule alive
+        # GitHub pauses scheduled workflows after 60 days without activity; re-enabling resets that.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/collect.yml/enable" || true

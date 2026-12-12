@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marstek · батарея</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --surface-2: #222222;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255,255,255,0.10);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --good-text: #53c556;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --surface-2: #f3f3f3;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --good-text: #006c10;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text-primary);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+h1 { font-size: 22px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); font-size: 13px;
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+.pill.ok .dot { background: var(--good); }
+.pill.bad .dot { background: var(--critical); }
+.pill .ic { font-size: 12px; }
+.spacer { flex: 1; }
+
+.card {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
+}
+.card h2 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0 0 10px; text-transform: none; }
+.tiles { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+@media (max-width: 980px) { .tiles { grid-template-columns: repeat(2, 1fr); } .tiles .hero { grid-column: 1 / -1; } }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 30px; font-weight: 650; line-height: 1.15; margin-top: 4px; letter-spacing: -0.01em; }
+.tile .value small { font-size: 15px; font-weight: 500; color: var(--text-secondary); margin-left: 3px; }
+.tile .note { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.hero .value { font-size: 52px; }
+.socbar { height: 10px; border-radius: 5px; background: var(--surface-2); margin-top: 12px; overflow: hidden; }
+.socbar > div { height: 100%; border-radius: 5px; background: var(--series-1); width: 0; transition: width .6s; }
+
+.toolbar { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; }
+.toolbar h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.seg { display: inline-flex; background: var(--surface-1); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+.seg button {
+  border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 13px;
+  padding: 4px 11px; border-radius: 7px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+.chart { position: relative; height: 230px; }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .grid line { stroke: var(--grid); stroke-width: 1; }
+.chart .zero { stroke: var(--axis); stroke-width: 1; }
+.chart .empty { fill: var(--text-secondary); font-size: 13px; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); margin: -4px 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; font-size: 12px; white-space: nowrap; display: none; z-index: 2;
+  box-shadow: 0 4px 16px rgba(0,0,0,.25);
+}
+.tip b { font-weight: 600; }
+.tip .row { display: flex; align-items: center; gap: 6px; }
+.tip .sw { width: 8px; height: 8px; border-radius: 2px; }
+
+.lower { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 980px) { .lower { grid-template-columns: 1fr; } }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 4px 6px 6px; }
+td { padding: 7px 6px; border-top: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 14px; }
+dt { color: var(--text-secondary); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.st { display: inline-flex; align-items: center; gap: 5px; }
+.st .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-secondary); }
+.st.on .dot { background: var(--good); }
+details { margin-top: 12px; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; padding: 4px 0; }
+details .card { margin-top: 8px; max-height: 360px; overflow: auto; }
+.foot { margin-top: 18px; font-size: 12px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 id="title">Marstek</h1>
+      <div class="sub" id="subtitle">Підключення…</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="status"><span class="dot"></span><span class="ic" id="statusIc">…</span><span id="statusText">Очікування даних</span></span>
+  </header>
+
+  <section class="tiles">
+    <div class="card tile hero">
+      <div class="label">Заряд батареї</div>
+      <div class="value" id="soc">—</div>
+      <div class="socbar"><div id="socBar"></div></div>
+      <div class="note" id="socNote">—</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Потужність AC</div>
+      <div class="value" id="ac">—</div>
+      <div class="note" id="acNote">—</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Сонячні панелі</div>
+      <div class="value" id="pv">—</div>
+      <div class="note" id="pvNote">—</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Режим роботи</div>
+      <div class="value" id="mode" style="font-size:26px">—</div>
+      <div class="note" id="modeNote">—</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Температура батареї</div>
+      <div class="value" id="temp">—</div>
+      <div class="note" id="tempNote">—</div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <h2>Історія</h2>
+    <div class="spacer"></div>
+    <div class="seg" id="range" role="group" aria-label="Проміжок часу">
+      <button data-r="900">15 хв</button>
+      <button data-r="3600" aria-pressed="true">1 год</button>
+      <button data-r="21600">6 год</button>
+      <button data-r="86400">24 год</button>
+    </div>
+  </div>
+  <section class="charts">
+    <div class="card">
+      <h2>Заряд, %</h2>
+      <div class="chart" id="chartSoc"></div>
+    </div>
+    <div class="card">
+      <h2>Потужність, W</h2>
+      <div class="legend">
+        <span><i style="background:var(--series-1)"></i>AC (+ розряд, − заряд)</span>
+        <span><i style="background:var(--series-2)"></i>Сонце</span>
+      </div>
+      <div class="chart" id="chartPow" style="height:212px"></div>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="card">
+      <h2>Входи сонячних панелей</h2>
+      <table>
+        <thead><tr><th>Вхід</th><th class="num">Напруга</th><th class="num">Струм</th><th class="num">Потужність</th><th>Стан</th></tr></thead>
+        <tbody id="pvTable"><tr><td colspan="5">—</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Енергія за весь час</h2>
+      <dl>
+        <dt>Взято з мережі</dt><dd id="eIn">—</dd>
+        <dt>Віддано в мережу</dt><dd id="eOut">—</dd>
+        <dt>Вироблено сонцем</dt><dd id="ePv">—</dd>
+        <dt>Споживання off-grid</dt><dd id="eLoad">—</dd>
+        <dt>Ємність батареї</dt><dd id="cap">—</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Пристрій і зв'язок</h2>
+      <dl>
+        <dt>Wi-Fi</dt><dd id="wifi">—</dd>
+        <dt>Сигнал</dt><dd id="rssi">—</dd>
+        <dt>Bluetooth</dt><dd id="ble">—</dd>
+        <dt>Датчик струму (CT)</dt><dd id="ct">—</dd>
+        <dt>Прошивка</dt><dd id="fw">—</dd>
+        <dt>Адреса API</dt><dd id="addr">—</dd>
+      </dl>
+    </div>
+  </section>
+
+  <details>
+    <summary>Таблиця останніх вимірювань</summary>
+    <div class="card">
+      <table>
+        <thead><tr><th>Час</th><th class="num">Заряд, %</th><th class="num">AC, W</th><th class="num">Сонце, W</th><th class="num">Темп., °C</th></tr></thead>
+        <tbody id="histTable"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="foot" id="foot">Дані: Marstek Local API по UDP. Сторінка оновлюється сама.</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODES = { Auto: "Авто", AI: "AI", Manual: "Ручний", Passive: "Пасивний", UPS: "ДБЖ", Ups: "ДБЖ" };
+const nf = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 });
+const fmt = v => (v == null ? "—" : nf.format(v));
+const kwh = wh => (wh == null ? "—" : nf.format(wh / 1000) + " kWh");
+const hhmm = t => new Date(t * 1000).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+const hhmmss = t => new Date(t * 1000).toLocaleTimeString("uk-UA");
+
+let state = null;
+let rows = [];
+let interval = 10;
+let range = 3600;
+
+/* ---------- live values ---------- */
+function render() {
+  if (!state) return;
+  const r = state.raw || {};
+  const es = r["ES.GetStatus"] || {}, bat = r["Bat.GetStatus"] || {}, pv = r["PV.GetStatus"] || {};
+  const mode = r["ES.GetMode"] || {}, em = r["EM.GetStatus"] || {}, wifi = r["Wifi.GetStatus"] || {};
+  const ble = r["BLE.GetStatus"] || {}, dev = state.device || {};
+
+  $("title").textContent = dev.device ? `Marstek ${dev.device}` : "Marstek";
+  $("subtitle").textContent = state.ip ? `${state.ip} · ${dev.src || dev.ble_mac || ""}`.replace(/ · $/, "") : "Пошук пристрою в мережі…";
+
+  const ago = state.last_ok ? Math.max(0, state.now - state.last_ok) : null;
+  const pill = $("status");
+  if (!state.online && !state.last_ok && !state.error) {
+    pill.className = "pill";
+    $("statusIc").textContent = "…";
+    $("statusText").textContent = "Підключення до батареї…";
+  } else {
+    pill.className = "pill " + (state.online ? "ok" : "bad");
+    $("statusIc").textContent = state.online ? "✓" : "✕";
+    $("statusText").textContent = state.online
+      ? `На зв'язку · оновлено ${ago} с тому`
+      : (state.error || "Немає зв'язку") + (ago != null ? ` · востаннє ${hhmmss(state.last_ok)}` : "");
+  }
+
+  const soc = es.bat_soc ?? bat.soc;
+  $("soc").innerHTML = soc == null ? "—" : `${soc}<small>%</small>`;
+  $("socBar").style.width = (soc || 0) + "%";
+  $("socNote").textContent = bat.bat_capacity != null
+    ? `${fmt(bat.bat_capacity)} з ${fmt(bat.rated_capacity)} Wh · заряд ${bat.charg_flag ? "дозволено" : "заборонено"}, розряд ${bat.dischrg_flag ? "дозволено" : "заборонено"}`
+    : "—";
+
+  const ac = es.ongrid_power;
+  $("ac").innerHTML = ac == null ? "—" : `${fmt(ac)}<small>W</small>`;
+  $("acNote").textContent = ac == null ? "—" : ac > 0 ? "Розряд у мережу будинку" : ac < 0 ? "Заряд від мережі" : "Батарея в очікуванні";
+
+  const pvSum = [1, 2, 3, 4].reduce((s, i) => s + (pv[`pv${i}_power`] || 0), 0);
+  const pvOn = [1, 2, 3, 4].filter(i => pv[`pv${i}_state`] === 1).length;
+  $("pv").innerHTML = `${fmt(pvSum)}<small>W</small>`;
+  $("pvNote").textContent = pvOn ? `Працює входів: ${pvOn} з 4` : "Усі входи в очікуванні";
+
+  $("mode").textContent = MODES[mode.mode] || mode.mode || "—";
+  $("modeNote").textContent = es.offgrid_power ? `Off-grid: ${fmt(es.offgrid_power)} W` : "Off-grid вихід: 0 W";
+
+  $("temp").innerHTML = bat.bat_temp == null ? "—" : `${fmt(bat.bat_temp)}<small>°C</small>`;
+  $("tempNote").textContent = bat.bat_temp == null ? "—" : bat.bat_temp >= 45 ? "Висока" : bat.bat_temp <= 5 ? "Низька" : "У нормі";
+
+  const tb = [1, 2, 3, 4].map(i => {
+    const on = pv[`pv${i}_state`] === 1;
+    return `<tr><td>PV${i}</td><td class="num">${fmt(pv[`pv${i}_voltage`])} V</td><td class="num">${fmt(pv[`pv${i}_current`])} A</td>` +
+      `<td class="num">${fmt(pv[`pv${i}_power`])} W</td><td><span class="st ${on ? "on" : ""}"><span class="dot"></span>${on ? "Працює" : "Очікування"}</span></td></tr>`;
+  }).join("");
+  $("pvTable").innerHTML = r["PV.GetStatus"] ? tb : `<tr><td colspan="5">Немає даних</td></tr>`;
+
+  $("eIn").textContent = kwh(es.total_grid_input_energy);
+  $("eOut").textContent = kwh(es.total_grid_output_energy);
+  $("ePv").textContent = es.total_pv_energy == null ? "—" : nf.format(es.total_pv_energy / 100) + " kWh";
+  $("eLoad").textContent = kwh(es.total_load_energy);
+  $("cap").textContent = es.bat_cap == null ? "—" : nf.format(es.bat_cap) + " Wh";
+
+  $("wifi").textContent = wifi.ssid || dev.wifi_name || "—";
+  const rssi = wifi.rssi;
+  $("rssi").textContent = rssi == null ? "—" : `${rssi} dBm · ${rssi >= -60 ? "відмінний" : rssi >= -70 ? "добрий" : rssi >= -80 ? "слабкий" : "дуже слабкий"}`;
+  $("ble").textContent = ble.state ? (ble.state === "connect" ? "Підключено" : "Не підключено") : "—";
+  const ct = em.ct_state ?? mode.ct_state;
+  $("ct").textContent = ct == null ? "—" : ct === 1 ? `Підключено · ${fmt(em.total_power)} W` : "Не підключено";
+  $("fw").textContent = dev.ver != null ? String(dev.ver) : "—";
+  $("addr").textContent = state.ip ? `${state.ip}:${state.port} UDP` : "—";
+  $("foot").textContent = `Дані: Marstek Local API по UDP, опитування кожні ${state.interval} с. Сторінка оновлюється сама.`;
+}
+
+/* ---------- charts ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+function niceStep(span, target) {
+  const raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+
+function drawChart(box, cfg) {
+  const W = box.clientWidth, H = box.clientHeight;
+  box.innerHTML = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.label }, box);
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  box.appendChild(tip);
+
+  const now = Date.now() / 1000, t0 = now - range;
+  const data = rows.filter(r => r.t >= t0);
+  const m = { l: 44, r: cfg.endLabels ? 52 : 12, t: 8, b: 22 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+  let lo = cfg.min, hi = cfg.max;
+  if (lo == null || hi == null) {
+    const vals = data.flatMap(r => cfg.series.map(s => r[s.key])).filter(v => v != null);
+    lo = Math.min(0, ...vals);
+    hi = Math.max(cfg.floorMax || 0, ...vals);
+    const st = niceStep(hi - lo || 1, 4);
+    lo = Math.floor(lo / st) * st;
+    hi = Math.ceil(hi / st) * st;
+    if (hi === lo) hi = lo + st;
+  }
+  const x = t => m.l + ((t - t0) / range) * pw;
+  const y = v => m.t + (1 - (v - lo) / (hi - lo)) * ph;
+
+  const g = el("g", { class: "grid" }, svg);
+  const yst = cfg.yStep || niceStep(hi - lo, 4);
+  for (let v = lo; v <= hi + 1e-9; v += yst) {
+    el("line", { x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v) }, g);
+    const tx = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    tx.textContent = nf.format(v);
+  }
+  if (lo < 0 && hi > 0) el("line", { class: "zero", x1: m.l, x2: m.l + pw, y1: y(0), y2: y(0) }, svg);
+
+  const xst = { 900: 300, 3600: 900, 21600: 3600, 86400: 14400 }[range];
+  for (let t = Math.ceil(t0 / xst) * xst; t <= now; t += xst) {
+    if (x(t) < m.l + 16) continue;
+    const tx = el("text", { x: x(t), y: H - 4, "text-anchor": "middle" }, svg);
+    tx.textContent = hhmm(t);
+  }
+
+  if (data.length < 2) {
+    const tx = el("text", { class: "empty", x: m.l + pw / 2, y: m.t + ph / 2, "text-anchor": "middle" }, svg);
+    tx.textContent = data.length ? "Збираю дані…" : "Немає даних за цей проміжок";
+    return;
+  }
+
+  const gap = Math.max(interval * 3.5, 45);
+  cfg.series.forEach(s => {
+    let d = "", area = "", prevT = null, segStart = null;
+    const closeArea = (lastT) => { if (cfg.area && segStart != null) area += `L${x(lastT)},${y(lo)}L${x(segStart)},${y(lo)}Z`; };
+    data.forEach(r => {
+      const v = r[s.key];
+      if (v == null) return;
+      const brk = prevT == null || r.t - prevT > gap;
+      if (brk) { if (prevT != null) closeArea(prevT); segStart = r.t; area += `M${x(r.t)},${y(v)}`; }
+      else area += `L${x(r.t)},${y(v)}`;
+      d += (brk ? "M" : "L") + x(r.t) + "," + y(v);
+      prevT = r.t;
+    });
+    closeArea(prevT);
+    if (cfg.area) el("path", { d: area, fill: s.color, "fill-opacity": 0.12, stroke: "none" }, svg);
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  });
+
+  if (cfg.endLabels) {
+    const last = data[data.length - 1];
+    const ys = cfg.series.map(s => ({ s, v: last[s.key] })).filter(o => o.v != null).map(o => ({ ...o, y: y(o.v) }));
+    ys.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ys.length; i++) if (ys[i].y - ys[i - 1].y < 13) ys[i].y = ys[i - 1].y + 13;
+    const over = ys.length ? ys[ys.length - 1].y - (m.t + ph - 4) : 0;
+    if (over > 0) ys.forEach(o => (o.y -= over));
+    ys.forEach(o => {
+      const tx = el("text", { x: x(last.t) + 6, y: o.y + 4 }, svg);
+      tx.style.fill = "var(--text-primary)";
+      tx.textContent = o.s.short;
+    });
+  }
+
+  // hover layer: crosshair + tooltip
+  const cross = el("line", { y1: m.t, y2: m.t + ph, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = cfg.series.map(s => el("circle", { r: 4.5, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent" }, svg);
+  const hide = () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); tip.style.display = "none"; };
+  hit.addEventListener("pointerleave", hide);
+  hit.addEventListener("pointermove", ev => {
+    const rect = svg.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (W / rect.width);
+    const t = t0 + ((px - m.l) / pw) * range;
+    let best = data[0];
+    for (const r of data) if (Math.abs(r.t - t) < Math.abs(best.t - t)) best = r;
+    if (Math.abs(best.t - t) > gap) return hide();
+    const bx = x(best.t);
+    cross.setAttribute("x1", bx); cross.setAttribute("x2", bx); cross.setAttribute("visibility", "visible");
+    let html = `<b>${hhmmss(best.t)}</b>`;
+    cfg.series.forEach((s, i) => {
+      const v = best[s.key];
+      if (v == null) { dots[i].setAttribute("visibility", "hidden"); return; }
+      dots[i].setAttribute("cx", bx); dots[i].setAttribute("cy", y(v)); dots[i].setAttribute("visibility", "visible");
+      html += `<div class="row"><span class="sw" style="background:${s.color}"></span>${s.name}: <b>${fmt(v)} ${s.unit}</b></div>`;
+    });
+    tip.innerHTML = html;
+    tip.style.display = "block";
+    const left = (bx / W) * box.clientWidth;
+    tip.style.left = Math.min(Math.max(0, left + 12), box.clientWidth - tip.offsetWidth) + "px";
+    tip.style.top = "6px";
+  });
+}
+
+function drawCharts() {
+  const css = getComputedStyle(document.documentElement);
+  const c1 = css.getPropertyValue("--series-1").trim(), c2 = css.getPropertyValue("--series-2").trim();
+  drawChart($("chartSoc"), {
+    label: "Заряд батареї у відсотках за обраний проміжок", min: 0, max: 100, yStep: 25, area: true,
+    series: [{ key: "soc", name: "Заряд", short: "Заряд", unit: "%", color: c1 }],
+  });
+  drawChart($("chartPow"), {
+    label: "Потужність AC і сонячних панелей у ватах", floorMax: 100, endLabels: true,
+    series: [
+      { key: "ac", name: "AC", short: "AC", unit: "W", color: c1 },
+      { key: "pv", name: "Сонце", short: "Сонце", unit: "W", color: c2 },
+    ],
+  });
+  const recent = rows.slice(-60).reverse();
+  $("histTable").innerHTML = recent.map(r =>
+    `<tr><td>${hhmmss(r.t)}</td><td class="num">${fmt(r.soc)}</td><td class="num">${fmt(r.ac)}</td><td class="num">${fmt(r.pv)}</td><td class="num">${fmt(r.temp)}</td></tr>`
+  ).join("") || `<tr><td colspan="5">Ще немає вимірювань</td></tr>`;
+}
+
+/* ---------- data loading ---------- */
+async function loadState() {
+  try {
+    const res = await fetch("/api/state");
+    state = await res.json();
+    interval = state.interval || interval;
+  } catch (e) {
+    state = { ...(state || {}), online: false, error: "Сервер дашборду не відповідає", now: Date.now() / 1000 };
+  }
+  render();
+}
+async function loadHistory() {
+  try {
+    const since = rows.length ? rows[rows.length - 1].t : 0;
+    const res = await fetch("/api/history?since=" + since);
+    const j = await res.json();
+    if (j.rows.length) {
+      rows = rows.concat(j.rows);
+      const cutoff = Date.now() / 1000 - 86400;
+      while (rows.length && rows[0].t < cutoff) rows.shift();
+    }
+  } catch (e) { /* keep what we have */ }
+  drawCharts();
+}
+
+$("range").addEventListener("click", ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  range = +b.dataset.r;
+  $("range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  drawCharts();
+});
+window.addEventListener("resize", () => drawCharts());
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => drawCharts());
+
+loadState(); loadHistory();
+setInterval(loadState, 3000);
+setInterval(loadHistory, 10000);
+</script>
+</body>
+</html>
