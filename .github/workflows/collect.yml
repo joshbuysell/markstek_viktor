@@ -18,19 +18,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check secrets
+        id: check
+        env:
+          READY: ${{ secrets.MARSTEK_EMAIL != '' && secrets.MARSTEK_PASSWORD != '' && secrets.DASH_LOGIN != '' && secrets.DASH_PASSWORD != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          [ "$READY" = "true" ] || echo "::notice::Secrets are not set yet, skipping this run."
+
       - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
 
       - name: Get previous data
+        if: steps.check.outputs.ready == 'true'
         run: |
           git fetch --depth=1 origin data:data 2>/dev/null && git show data:data.enc.json > prev.enc.json || echo "No data yet"
 
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.ready == 'true'
         with:
           python-version: "3.12"
 
-      - run: pip install --quiet "cryptography>=42"
+      - if: steps.check.outputs.ready == 'true'
+        run: pip install --quiet "cryptography>=42"
 
       - name: Fetch from Marstek cloud and encrypt
+        if: steps.check.outputs.ready == 'true'
         env:
           MARSTEK_EMAIL: ${{ secrets.MARSTEK_EMAIL }}
           MARSTEK_PASSWORD: ${{ secrets.MARSTEK_PASSWORD }}
@@ -39,6 +52,7 @@ jobs:
         run: python cloud/collect.py prev.enc.json out/data.enc.json
 
       - name: Publish to the data branch
+        if: steps.check.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
